@@ -1,0 +1,68 @@
+# MindSettler
+
+Can a student lose an appointment slot without also losing control of what they share? Explore two fictional universities, their conflicting walk-in rules and one simulated day of appointments. All examples are synthetic. No emergency response, clinical advice, external invitation or human contact is provided.
+
+## Run locally
+
+Use Node 22, npm and Python 3.11+ on PATH. The embedded PostgreSQL build uses WebAssembly. Allow at least 1 GiB of available memory. No service account, model weights or API keys required.
+
+```sh
+npm ci
+npm run build
+npm test
+npx tsx evaluate.ts
+npm start
+```
+
+Open [localhost:8031](http://localhost:8031). To exercise mobile layout, keyboard use and the release scenario in a second terminal, run the following.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install playwright
+playwright install chromium
+python browser.py
+```
+
+Set BROWSER to an installed Chromium executable to skip the browser download.
+
+## Try the release scenario
+
+1. Ask “Can I walk in?” at Tamarind and open the citation. Switch to Juniper and repeat. Anaya belongs to both. Kabir belongs only to Tamarind.
+2. Return to Tamarind. Switch to Noor, open Services and draft the opposite rule. Review and replace it. Inspect the old revision in Directory. Simulate conflicting rules on another revision to see the search service decline to choose.
+3. Switch to Anaya. Save a preset journal entry. Open Appointments, choose 10:00, include the goal and simulate losing the slot. Choose 10:30. Check the preview, confirm, simulate an outage and retry the calendar.
+4. Switch to Mira. Inspect both appointments and add a follow-up. Ravi should see neither appointment. Back as Anaya, withdraw sharing or reschedule to a new counsellor. A recipient change clears the sharing checkbox.
+5. Export or delete the student's records in Journal. The reset icon erases the sandbox across both campuses. Refresh starts a fresh sandbox. Unused sessions expire after 30 minutes.
+
+## Architecture and implementation milestones
+
+| Phase | Boundary and checks |
+| --- | --- |
+| 1 | NestJS resolves a random bearer session to a sandbox and an allowed campus/profile pair. A transaction sets local role and context. PostgreSQL row policies isolate campuses, students and assigned counsellors. Tests reuse connections across identities. |
+| 2 | Versioned resources keep a review history. Only the walk-in policy is editable in this demo. Publication retires the prior version in the same transaction. Search reads current rows every time. |
+| 3 | A Python process receives only the permitted handbook and a preset query. It returns token overlap counts and vectors. PostgreSQL runs an exact pgvector scan. Reciprocal rank fusion and cosine reranking select a verbatim extract. Unknown prompts abstain. |
+| 4 | The Next.js static portal separates journal, goal preview, booking and staff projections. The role switcher is a simulation available to every visitor within their own sandbox. Never enter real data. |
+| 5 | Eight fixed half-hour intervals use an active-slot unique index and transaction locks. A UUID makes reservation retries idempotent. The appointment row carries pending calendar work. Retry and outage transitions are manual simulations. |
+| 6 | Human help stays available after API failure on an already loaded page. Contact details are fictional. Only capacity is displayed. Counts are suppressed below five distinct students, which the fixture cannot reach. No free-text analytics or drill-down. |
+| 7 | CI builds the portal and checks embedded and standalone databases. Version tags package a Docker image artifact for manual promotion. |
+
+The design builds on the campus booking use case illustrated by [IIT Roorkee's Wellness Centre](https://wellness.iitr.ac.in/) and the sharing questions raised by [Wysa](https://www.wysa.com/faq). This demo concentrates on replaying access, evidence and consent transitions under contention. It makes no comparative efficacy claim.
+
+## Evidence and limits
+
+See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs six questions per language with each campus. Three per language are answerable, two lack evidence and one triggers the support route. English sources are quoted for every language. Rank metrics score source topics on answerable queries. Latency includes Python startup and all rankers together. Wilson intervals are descriptive only. Examples share vocabulary and repeat across campuses. These are development cases without independent language review or held-out validation.
+
+| Provider | Operation | Local status on 21 December 2026 | Fallback and limits |
+| --- | --- | --- | --- |
+| PostgreSQL | RLS, constraints, exact vector search | PGlite tests passed | Native PostgreSQL and Compose verification pending |
+| Browser | Desktop and mobile walkthrough | Passed in Brave | Hosted run and cold start pending |
+| Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
+| Multilingual E5 | Local embeddings | Unverified | Default vectors are hand-coded concept indicators. For an optional experiment install sentence-transformers and set E5_PATH to a local multilingual-e5-small directory before evaluation. No generator. |
+
+## Deployment and rollback
+
+For native PostgreSQL, supply distinct URL-safe alphanumeric secrets through OWNER_PASSWORD and RUNTIME_PASSWORD. Run `docker compose up --build` with port 8031 available. The database is disposable tmpfs. The owner runs schema.sql and runtime.sql once. The server receives only the restricted login. Stop with `docker compose down`. For another Docker host, deploy the Dockerfile with PORT set by the host. Use DATABASE_URL with the pre-provisioned restricted role when memory is constrained. The embedded benchmark exceeded 512 MiB. No free-tier deployment has been verified.
+
+Use one replica with TLS at the edge. The in-memory token table, 150-session cap and per-peer 180 requests/minute limit are process-local. Shared proxies may share this quota. Restart invalidates tokens and can orphan rows on a persistent database. Use only disposable demo databases. For rollback, stop traffic, redeploy a previously tested tag against a fresh database and rerun the browser scenario. Block release on any isolation failure.
+
+This initial portfolio release omits institutional identity, independent editorial approval, qualified review of support contacts, lead-time analytics and automated retention after crashes. It is unsuitable for clinical or real student use.

@@ -1,0 +1,45 @@
+name: Verify portal
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      RUNTIME_PASSWORD: ci-demo-only
+      PGPASSWORD: ci-owner-only
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: ci-owner-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build && npm test
+      - run: npx tsx evaluate.ts
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql
+      - run: |
+          export DATABASE_URL="postgres://demo:$RUNTIME_PASSWORD@localhost/postgres"
+          npm test
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install playwright
+          playwright install --with-deps chromium
+          npm start &
+          curl --retry-connrefused --retry 10 -fsS localhost:8031 >/dev/null
+          python browser.py
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: docker build -t mindsettler . && docker save mindsettler | gzip > release.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release
+          path: release.tar.gz
