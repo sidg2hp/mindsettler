@@ -11,5 +11,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -
 WORKDIR /app
 COPY --from=builder /app/ /app/
 USER node
+ENV HOST=0.0.0.0
 EXPOSE 8031
 CMD ["node", "--import", "tsx", "server.ts"]

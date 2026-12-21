@@ -127,6 +127,9 @@ async function start() {
     },
   );
   app.use(express.static("out"));
-  await app.listen(Number(process.env.PORT || 8031), "0.0.0.0");
+  await app.listen(
+    Number(process.env.PORT || 8031),
+    process.env.HOST ?? "127.0.0.1",
+  );
 }
 start();
