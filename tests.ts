@@ -30,3 +30,16 @@ test("private records survive connection reuse without crossing identity, campus
     { note: "orchid" },
   ]);
 });
+import { seed, directory, edit } from "./resources";
+test("review history stays internal after atomic replacement", async () => {
+  await seed(home);
+  for (const action of ["draft", "review", "publish"])
+    await run({ ...home, actor: "Noor" }, (q) => edit(q, action));
+  assert.deepEqual(
+    (await run(home, directory))
+      .filter((r) => r.topic === "access")
+      .map((r) => r.version),
+    [2],
+  );
+  assert.equal((await run({ ...home, actor: "Noor" }, directory)).length, 8);
+});
