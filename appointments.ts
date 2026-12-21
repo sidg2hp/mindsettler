@@ -8,6 +8,7 @@ import { goals, who } from "./sessions";
 export type Request = {
   action: string;
   id: string;
+  student?: string;
   slot: number;
   recipient: string;
   shared: string | null;
@@ -26,10 +27,13 @@ export function appointment(s: Scope, b: Request) {
   )
     throw new ForbiddenException();
   return run(s, async (q) => {
-    if (action === "follow")
-      return q("update appointments set followup=not followup where id=$1", [
-        id,
-      ]);
+    if (action === "follow") {
+      if (!b.student) throw new BadRequestException();
+      return q(
+        "update appointments set followup=not followup where id=$1 and student=$2",
+        [id, b.student],
+      );
+    }
     if (action === "withdraw")
       return q("update appointments set shared=null where id=$1", [id]);
     if (action === "cancel")

@@ -106,3 +106,33 @@ test("calendar duplicate falls back to a read with no personal details", async (
   });
   assert.equal(await adapter(randomUUID(), new Date(), "book"), "mock");
 });
+
+test("staff payloads omit all private journal presets", async () => {
+  for (const actor of ["Noor", "Ravi", "Mira"] as const) {
+    const data = await state({ ...home, actor });
+    for (const field of ["notes", "goals", "moods"])
+      assert.equal(Object.hasOwn(data, field), false);
+    assert.equal(JSON.stringify(data).includes("quiet spot"), false);
+  }
+});
+
+test("a shared request id cannot update another student's follow-up", async () => {
+  const s = { ...home, space: randomUUID() };
+  const req = {
+    id: randomUUID(),
+    recipient: "Mira",
+    slot: 1,
+    action: "book",
+    shared: null,
+  };
+  await appointment(s, req);
+  await appointment({ ...s, actor: "Kabir" }, { ...req, slot: 2 });
+  const assigned: Scope = { ...s, actor: "Mira" };
+  const command = { ...req, action: "follow", student: "Anaya" };
+  await appointment(assigned, command);
+  const data = await state(assigned);
+  assert.deepEqual(
+    data.appointments.filter((a) => a.followup).map((a) => a.student),
+    ["Anaya"],
+  );
+});

@@ -110,7 +110,7 @@ export default function Page() {
     admin = d?.role === "admin";
   const support = d?.resources.find((r) => r.topic === "support");
   const policy = d?.resources.find((r) => r.topic === "access");
-  const goal = d?.entries[0]?.goal ?? d?.goals[0];
+  const goal = d?.entries[0]?.goal ?? d?.goals?.[0];
   const recipient = slot < 4 ? "Mira" : "Ravi";
   const preview = {
     slot,
@@ -118,8 +118,13 @@ export default function Page() {
     shared: share ? goal : null,
     id: moving || request.current,
   };
-  const btn = (action: string, label: string, id?: string) => (
-    <button disabled={busy} onClick={() => call(action, { id })}>
+  const btn = (
+    action: string,
+    label: string,
+    id?: string,
+    student?: string,
+  ) => (
+    <button disabled={busy} onClick={() => call(action, { id, student })}>
       {label}
     </button>
   );
@@ -136,7 +141,7 @@ export default function Page() {
   );
   const source = d?.answer?.source;
   const bookingList = d?.appointments.map((a) => (
-    <article key={a.id}>
+    <article key={a.student + ":" + a.id}>
       <h3>
         {d.times[a.slot]} IST · {a.student} with {a.recipient}
       </h3>
@@ -173,6 +178,7 @@ export default function Page() {
                 "follow",
                 a.followup ? "Complete follow-up" : "Add follow-up",
                 a.id,
+                a.student,
               )
             )}
           </div>
@@ -339,7 +345,9 @@ export default function Page() {
                                 setTimeout(
                                   () =>
                                     document
-                                      .getElementById(source.topic)
+                                      .getElementById(
+                                        source.topic + "-v" + source.version,
+                                      )
                                       ?.focus(),
                                   50,
                                 );
@@ -383,7 +391,10 @@ export default function Page() {
                           onClick={() => {
                             go("Directory");
                             setTimeout(
-                              () => document.getElementById(r.topic)?.focus(),
+                              () =>
+                                document
+                                  .getElementById(r.topic + "-v" + r.version)
+                                  ?.focus(),
                               50,
                             );
                           }}
@@ -403,7 +414,11 @@ export default function Page() {
               <>
                 <h1>Campus directory</h1>
                 {d.resources.map((r) => (
-                  <article tabIndex={-1} key={r.topic + r.version} id={r.topic}>
+                  <article
+                    tabIndex={-1}
+                    key={r.topic + r.version}
+                    id={r.topic + "-v" + r.version}
+                  >
                     <h2>
                       {r.title} · v{r.version}
                     </h2>
@@ -434,9 +449,9 @@ export default function Page() {
                   }}
                 >
                   {[
-                    ["Mood", d.moods],
-                    ["Goal", d.goals],
-                    ["Note", d.notes],
+                    ["Mood", d.moods ?? []],
+                    ["Goal", d.goals ?? []],
+                    ["Note", d.notes ?? []],
                   ].map(([name, list]) => (
                     <label key={String(name)}>
                       {name}
