@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: mindsettler
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        sync: false
