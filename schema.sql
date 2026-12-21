@@ -49,3 +49,8 @@ create function busy() returns table(slot integer) language sql security definer
  select slot from public.appointments where space=public.ctx('space') and campus=public.ctx('campus') and not cancelled
  union select slot from public.blocked where space=public.ctx('space') and campus=public.ctx('campus')
 $$;
+create function statistics() returns table(bookings bigint,cancellations bigint) language sql security definer set search_path=pg_catalog,public as $$
+select count(*),count(*) filter(where cancelled) from public.appointments where
+ space=public.ctx('space') and campus=public.ctx('campus') and public.ctx('role')='admin'
+ having count(distinct student)>=5
+$$;

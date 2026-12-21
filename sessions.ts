@@ -42,6 +42,7 @@ export function state(s: Scope) {
     goals,
     notes,
     resources: await directory(q),
+    metrics: await q("select * from statistics()"),
     entries: await q("select mood,goal,note from entries order by id desc"),
     busy: (await q("select * from busy()")).map((r) => r.slot),
     blocked: (await q("select slot from blocked")).map((r) => r.slot),
