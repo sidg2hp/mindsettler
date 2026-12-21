@@ -7,3 +7,6 @@ __pycache__/
 *.tsbuildinfo
 next-env.d.ts
 .ruff_cache/
+
+*.onnx
+vocab.model

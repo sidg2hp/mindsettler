@@ -27,6 +27,47 @@ def encode(s):
     return [int(bool(t & set(c.split()))) for c in concepts] + [0.1]
 
 
+def pool_embeddings(hidden, attention):
+    import numpy as np
+
+    mask = attention[:, :, None]
+    pooled = (hidden * mask).sum(1) / np.maximum(1, mask.sum(1))
+    return pooled / np.maximum(1e-10, np.linalg.norm(pooled, axis=1, keepdims=True))
+
+
+def onnx_vectors(folder, texts):
+    from pathlib import Path
+    import numpy as np
+    import onnxruntime as ort
+    import sentencepiece as sp
+
+    tokenizer = sp.SentencePieceProcessor(model_file=str(Path(folder) / "vocab.model"))
+    # XLM-R reserves 0, 1, 2, 3 for start, pad, end and unknown.
+    rows = [
+        [0]
+        + [3 if token == 0 else token + 1 for token in tokenizer.encode(text)[:510]]
+        + [2]
+        for text in texts
+    ]
+    padded = np.full((len(rows), max(map(len, rows))), 1, dtype=np.int64)
+    for i, row in enumerate(rows):
+        padded[i, : len(row)] = row
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    model = ort.InferenceSession(
+        str(Path(folder) / "model_quantized.onnx"),
+        options,
+        providers=["CPUExecutionProvider"],
+    )
+    inputs = {
+        "input_ids": padded,
+        "attention_mask": (padded != 1).astype(np.int64),
+        "token_type_ids": np.zeros_like(padded),
+    }
+    hidden = model.run(["last_hidden_state"], inputs)[0]
+    return pool_embeddings(hidden, inputs["attention_mask"]).tolist()
+
+
 def retrieve(question, docs):
     if re.search(r"unsafe|urgent|danger|खतरा|khatra", question.lower()):
         return {"route": "support"}
@@ -35,7 +76,12 @@ def retrieve(question, docs):
     vectors = [encode(s) for s in [question] + texts]
     if sum(vectors[0]) < 1:
         return {"route": "abstain"}
-    if os.getenv("E5_PATH"):
+    if os.getenv("E5_ONNX_PATH"):
+        vectors = onnx_vectors(
+            os.environ["E5_ONNX_PATH"],
+            ["query: " + question] + ["passage: " + s for s in texts],
+        )
+    elif os.getenv("E5_PATH"):
         from sentence_transformers import SentenceTransformer
 
         model = SentenceTransformer(os.environ["E5_PATH"], local_files_only=True)

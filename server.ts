@@ -62,7 +62,10 @@ class Portal {
         answer = {
           route: r.route,
           source: r.source,
-          engine: process.env.E5_PATH ? "E5" : "Concept vectors",
+          engine:
+            process.env.E5_ONNX_PATH || process.env.E5_PATH
+              ? "E5"
+              : "Concept vectors",
         };
       } catch {
         answer = { route: "offline" };

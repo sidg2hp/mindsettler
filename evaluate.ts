@@ -40,7 +40,9 @@ async function evaluate() {
   await init();
   console.log(
     "# Synthetic v1 regression results\n\nBackend",
-    process.env.E5_PATH ? "local E5" : "hand-coded concept vectors",
+    process.env.E5_ONNX_PATH || process.env.E5_PATH
+      ? "local E5"
+      : "hand-coded concept vectors",
   );
   for (const [language, queries] of Object.entries(fixtures)) {
     const metrics: Record<string, number[]> = {};

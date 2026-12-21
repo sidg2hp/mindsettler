@@ -17,7 +17,9 @@ export async function search(q: Query, question: string) {
     const child = execFile(
       "python3",
       ["retrieval.py"],
-      { timeout: process.env.E5_PATH ? 90000 : 3000 },
+      {
+        timeout: process.env.E5_ONNX_PATH || process.env.E5_PATH ? 90000 : 3000,
+      },
       (err, out) => {
         try {
           if (err) reject(err);

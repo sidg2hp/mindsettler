@@ -58,10 +58,24 @@ See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs 
 
 | Provider | Operation | Local status on 21 December 2026 | Fallback and limits |
 | --- | --- | --- | --- |
-| PostgreSQL | RLS, constraints, exact vector search | PGlite tests passed | Native PostgreSQL and Compose verification pending |
+| PostgreSQL | RLS, constraints, exact vector search | PGlite and native PostgreSQL 16.2 with pgvector passed | Compose verification pending |
 | Browser | Desktop and mobile walkthrough | Passed in Brave | Hosted run and cold start pending |
 | Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
-| Multilingual E5 | Local embeddings | Unverified | Default vectors are hand-coded concept indicators. For an optional experiment install sentence-transformers and set E5_PATH to a local multilingual-e5-small directory before evaluation. No generator. |
+| Multilingual E5 | Local embeddings | Quantized ONNX evaluation completed | Hand-coded concept vectors remain the default. No generative model is required. |
+
+## Compare the local encoder
+
+The [E5 evaluation](RESULTS-E5.md) matched 12 of 18 expected extracts versus 18 of 18 for the default concept rules on the synthetic v1 cases. Both approaches used the same initial topic gate and human-support routing. A retrieved passage can be cited accurately yet answer the wrong question. These fixtures favour the rules that were written for this vocabulary. Keep the encoder opt-in until an independent evaluation supports changing the default.
+
+To reproduce, activate a Python 3.12 virtual environment and run the following. The helper verifies the [multilingual E5 weights and vocabulary](https://huggingface.co/Xenova/multilingual-e5-small) before use. Keep the cache outside the checkout.
+
+```sh
+pip install -r requirements-e5.txt
+python fetch_e5.py ../e5-cache
+E5_ONNX_PATH="$PWD/../e5-cache" npx tsx evaluate.ts
+```
+
+Set E5_ONNX_PATH on the server only for a private test. Each eligible query starts a local inference process. Timeouts and model load failures show an unavailable state. The public demo has no model dependency.
 
 ## Deployment and rollback
 
