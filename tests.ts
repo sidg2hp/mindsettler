@@ -68,3 +68,41 @@ test("sandbox reset removes records across memberships", async () => {
   for (const campus of campuses)
     assert.equal((await state({ ...home, space, campus })).resources.length, 0);
 });
+import { appointment } from "./appointments";
+import { calendarAdapter } from "./calendar";
+test("race, replay, withdrawal, interruption and cancellation", async () => {
+  const a = { ...home, space: randomUUID() },
+    b: Scope = { ...a, actor: "Kabir" };
+  const req = {
+    id: randomUUID(),
+    action: "book",
+    recipient: "Mira",
+    slot: 1,
+    shared: "Take a screen break",
+  };
+  const result = await Promise.allSettled(
+    [a, b].map((s) => appointment(s, req)),
+  );
+  assert.equal(result.filter((r) => r.status === "rejected").length, 1);
+  const winner = result[0].status === "fulfilled" ? a : b;
+  await appointment(winner, req);
+  assert.equal((await state(winner)).appointments.length, 1);
+  assert.equal((await state({ ...a, actor: "Ravi" })).appointments.length, 0);
+  for (const action of ["outage", "retry", "retry", "withdraw"])
+    await appointment(winner, { ...req, action });
+  const [row] = (await state({ ...a, actor: "Mira" })).appointments;
+  assert.equal(row.shared, null);
+  assert.equal(row.attempts, 2);
+  await appointment(winner, { ...req, action: "cancel" });
+  assert.deepEqual((await state(a)).busy, []);
+});
+test("calendar duplicate falls back to a read with no personal details", async () => {
+  const adapter = calendarAdapter("mock", "example", async (url, init) => {
+    if (init?.method === "POST") {
+      assert.ok(!String(init.body).includes("Anaya"));
+      return new Response(null, { status: 409 });
+    }
+    return Response.json({ hangoutLink: "mock" });
+  });
+  assert.equal(await adapter(randomUUID(), new Date(), "book"), "mock");
+});
