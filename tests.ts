@@ -136,3 +136,52 @@ test("a shared request id cannot update another student's follow-up", async () =
     ["Anaya"],
   );
 });
+
+test("admin search keeps expired and future policy versions out of answers", async () => {
+  const s: Scope = { ...home, actor: "Noor", space: randomUUID() };
+  await seed(s);
+  for (const dates of [
+    "expires=current_date",
+    "expires=null,effective=current_date+1",
+  ]) {
+    await run(s, (q) =>
+      q("update resources set " + dates + " where topic='access'"),
+    );
+    assert.ok((await run(s, directory)).some((x) => x.topic === "access"));
+    const result = await run(s, (q) => search(q, prompts[0]));
+    assert.equal(result.route, "abstain");
+  }
+});
+
+test("calendar retries preserve the event key and send no invitations", async () => {
+  const id = randomUUID();
+  const start = new Date("2027-01-04T10:00:00+05:30");
+  const calls: string[] = [];
+  const adapter = calendarAdapter("mock", "example", async (url, init) => {
+    assert.ok(String(url).includes(id.replaceAll("-", "")));
+    calls.push(init!.method!);
+    if (init?.method === "GET") {
+      return Response.json({
+        conferenceData: {
+          createRequest: { status: { statusCode: "pending" } },
+        },
+      });
+    }
+    assert.ok(String(url).includes("sendUpdates=none"));
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      assert.deepEqual(Object.keys(body).sort(), ["end", "start"]);
+      assert.equal(
+        Date.parse(body.end.dateTime) - Date.parse(body.start.dateTime),
+        1800000,
+      );
+      return Response.json({ hangoutLink: "mock-link" });
+    }
+    return new Response(null, { status: calls.length === 3 ? 204 : 410 });
+  });
+  assert.equal(await adapter(id, start, "poll"), "pending");
+  assert.equal(await adapter(id, start, "move"), "mock-link");
+  await adapter(id, start, "cancel");
+  await adapter(id, start, "cancel");
+  assert.deepEqual(calls, ["GET", "PATCH", "DELETE", "DELETE"]);
+});

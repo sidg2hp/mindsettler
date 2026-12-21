@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { Query } from "./db";
-import { directory } from "./resources";
 export const prompts = [
   "Can I walk in?",
   "क्या मैं बिना अपॉइंटमेंट आ सकती हूँ?",
@@ -12,7 +11,10 @@ export const prompts = [
   "I need urgent help",
 ];
 export async function search(q: Query, question: string) {
-  const docs = (await directory(q)).filter((x) => x.stage === "published");
+  // Reviewers can see archived revisions in the directory, never in answers.
+  const docs = await q(
+    "select topic,title,body,version,stage,source,effective,expires,language,audience from resources where stage='published' and effective<=current_date and (expires is null or expires>current_date) order by topic,version desc",
+  );
   const result = await new Promise<any>((resolve, reject) => {
     const child = execFile(
       "python3",
