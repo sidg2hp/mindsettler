@@ -2,6 +2,10 @@
 
 Can a student lose an appointment slot without also losing control of what they share? Explore two fictional universities, their conflicting walk-in rules and one simulated day of appointments. All examples are synthetic. No emergency response, clinical advice, external invitation or human contact is provided.
 
+[Watch the local demo](docs/walkthrough.mp4)
+
+![Fictional university portal and handbook search](docs/dashboard.png)
+
 ## Run locally
 
 Use Node 22, npm and Python 3.11+ on PATH. The embedded PostgreSQL build uses WebAssembly. Allow at least 1 GiB of available memory. No service account, model weights or API keys required.
