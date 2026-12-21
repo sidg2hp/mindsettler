@@ -60,3 +60,11 @@ test("extract current campus evidence and decline unknown requests", async () =>
     assert.equal((await run(s, (q) => search(q, prompts[7]))).route, "support");
   }
 });
+import { state, scope, create, destroy } from "./sessions";
+test("sandbox reset removes records across memberships", async () => {
+  const space = await create();
+  assert.throws(() => scope(space, campuses[1], "Kabir"));
+  await destroy(space);
+  for (const campus of campuses)
+    assert.equal((await state({ ...home, space, campus })).resources.length, 0);
+});

@@ -23,3 +23,29 @@ create policy read_resources on resources for select to portal using
 create policy edit_resources on resources for all to portal using
 (space=ctx('space') and campus=ctx('campus') and ctx('role')='admin');
 grant select,insert,update,delete on resources to portal;
+-- Each slot represents a unique 30-minute interval with one assigned counsellor.
+create table appointments(
+ space text default ctx('space'), campus text default ctx('campus'),
+ student text default ctx('actor'), id uuid, slot integer check(slot between 0 and 7),
+ recipient text generated always as (case when slot<4 then 'Mira' else 'Ravi' end) stored,
+ shared text, cancelled boolean default false, followup boolean default false,
+ created_at timestamptz default now(), calendar text default 'pending', attempts int default 0,
+ primary key(space,campus,student,id));
+create unique index occupied on appointments(space,campus,slot) where not cancelled;
+alter table appointments enable row level security;
+create policy bookings on appointments to portal using (
+ space=ctx('space') and campus=ctx('campus') and
+ ((ctx('role')='student' and student=ctx('actor')) or
+ (ctx('role')='counsellor' and recipient=ctx('actor') and not cancelled)));
+grant select,insert,update,delete on appointments to portal;
+create table blocked(space text default ctx('space'),campus text default ctx('campus'),slot integer,
+primary key(space,campus,slot));
+alter table blocked enable row level security;
+create policy schedules on blocked to portal using (
+ space=ctx('space') and campus=ctx('campus') and
+ ctx('role')='counsellor' and ctx('actor')=case when slot<4 then 'Mira' else 'Ravi' end);
+grant select,insert,delete on blocked to portal;
+create function busy() returns table(slot integer) language sql security definer set search_path=pg_catalog,public as $$
+ select slot from public.appointments where space=public.ctx('space') and campus=public.ctx('campus') and not cancelled
+ union select slot from public.blocked where space=public.ctx('space') and campus=public.ctx('campus')
+$$;
