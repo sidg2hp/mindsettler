@@ -43,3 +43,20 @@ test("review history stays internal after atomic replacement", async () => {
   );
   assert.equal((await run({ ...home, actor: "Noor" }, directory)).length, 8);
 });
+import { search, prompts } from "./search";
+test("extract current campus evidence and decline unknown requests", async () => {
+  for (const campus of campuses) {
+    const s = { ...home, campus, space: randomUUID() };
+    await seed(s);
+    for (const question of prompts.slice(0, 3)) {
+      const result = await run(s, (q) => search(q, question));
+      assert.equal(result.source.topic, "access");
+      assert.equal(
+        result.source.body.startsWith("Walk-ins"),
+        campus === campuses[0],
+      );
+    }
+    assert.equal((await run(s, (q) => search(q, prompts[6]))).route, "abstain");
+    assert.equal((await run(s, (q) => search(q, prompts[7]))).route, "support");
+  }
+});
