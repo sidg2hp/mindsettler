@@ -5,9 +5,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
+      OWNER_PASSWORD: ciComposeOwner
       NEXT_TELEMETRY_DISABLED: '1'
-      RUNTIME_PASSWORD: ci-demo-only
+      RUNTIME_PASSWORD: ciDemoOnly
       PGPASSWORD: ci-owner-only
     services:
       db:
@@ -29,15 +31,27 @@ jobs:
       - run: |
           export DATABASE_URL="postgres://demo:$RUNTIME_PASSWORD@localhost/postgres"
           npm test
-          python3 -m venv .venv
-          source .venv/bin/activate
-          pip install playwright
-          playwright install --with-deps chromium
-          npm start &
-          curl --retry-connrefused --retry 10 -fsS localhost:8031 >/dev/null
-          python browser.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - name: Build the Compose stack and verify the browser journey
+        run: |
+          printf 'services:\n  web:\n    mem_limit: 512m\n    memswap_limit: 512m\n' > "$RUNNER_TEMP/limits.yml"
+          export COMPOSE_FILE="compose.yaml:$RUNNER_TEMP/limits.yml"
+          set -o pipefail
+          trap 'cd "$GITHUB_WORKSPACE"; docker compose logs --tail=80; docker compose down -v' EXIT
+          docker compose build
+          start=$SECONDS
+          docker compose up -d --wait --wait-timeout 120
+          curl --retry 30 --retry-all-errors --max-time 5 --retry-delay 1 -fsS http://127.0.0.1:8031/health
+          echo "Compose readiness took $((SECONDS - start)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker tag "$(docker compose images -q web)" mindsettler
+          BROWSER="$(command -v google-chrome)" python browser.py
+          cd "$GITHUB_WORKSPACE"
+          docker compose exec -T web cat /sys/fs/cgroup/memory.peak | awk '{printf "Application peak memory %.1f MiB\n", $1/1048576}' | tee -a "$GITHUB_STEP_SUMMARY"
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: docker build -t mindsettler . && docker save mindsettler | gzip > release.tar.gz
+        run: docker save mindsettler | gzip > release.tar.gz
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v')
         with:

@@ -4,8 +4,11 @@ from playwright.sync_api import sync_playwright, expect
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.getenv("BROWSER"))
     page = b.new_page()
-    page.set_default_timeout(4000)
-    page.goto("http://localhost:8031", wait_until="networkidle")
+    page.set_default_timeout(10000)
+    url = os.getenv("APP_URL", "http://127.0.0.1:8031").rstrip("/")
+    status = page.request.get(url + "/health", timeout=90000)
+    assert status.ok and status.json() == {"ok": True}
+    page.goto(url, wait_until="networkidle", timeout=90000)
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     click = lambda name: button(name).click()
 

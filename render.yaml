@@ -3,7 +3,7 @@ services:
     name: mindsettler
     runtime: docker
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /health
     autoDeployTrigger: off
     envVars:
       - key: DATABASE_URL

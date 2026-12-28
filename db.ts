@@ -66,3 +66,17 @@ export async function run<T>(
     client.release();
   }
 }
+
+export async function ready() {
+  return run(
+    { space: "readiness", campus: campuses[0], actor: "Anaya" },
+    async (q) => {
+      const [status] = await q(
+        `select current_user = 'portal'
+          and ('[1,0]'::vector <=> '[1,0]'::vector) = 0
+          and not exists (select 1 from resources) as ok`,
+      );
+      return status.ok === true;
+    },
+  );
+}

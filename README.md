@@ -60,7 +60,7 @@ See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs 
 | --- | --- | --- | --- |
 | PostgreSQL | RLS, constraints, exact vector search | PGlite and native PostgreSQL 16.2 with pgvector passed | Compose verification pending |
 | Browser | Desktop and mobile walkthrough | Passed in Brave | Hosted run and cold start pending |
-| Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
+| Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion, poll, move and repeated cancellation tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
 | Multilingual E5 | Local embeddings | Quantized ONNX evaluation completed | Hand-coded concept vectors remain the default. No generative model is required. |
 
 ## Compare the local encoder
@@ -85,4 +85,8 @@ Use one replica with TLS at the edge. The in-memory token table, 150-session cap
 
 This initial portfolio release omits institutional identity, independent editorial approval, qualified review of support contacts, lead-time analytics and automated retention after crashes. It is unsuitable for clinical or real student use.
 
-The [Render blueprint](render.yaml) expects a disposable external PostgreSQL database with pgvector. Initialise the schema and restricted runtime role with the owner using `psql -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql` and RUNTIME_PASSWORD set in that process only. Store the restricted login connection string as DATABASE_URL on the service. After deployment run the two-campus isolation tests against a separate, equivalently configured test database. Check the deployed browser journey and API availability independently of the static homepage.
+The [Render blueprint](render.yaml) expects a disposable external PostgreSQL database with pgvector. Initialise the schema and restricted runtime role with the owner using `psql -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql` and RUNTIME_PASSWORD set in that process only. Store the restricted login connection string as DATABASE_URL on the service. After deployment run the two-campus isolation tests against a separate, equivalently configured test database. The /health endpoint tests the restricted database role, vector distance and an empty visitor context. Run `APP_URL=https://your-service.example python browser.py` to check it and the student journey on the deployed demo.
+
+## Container smoke test
+
+On pushes and pull requests, GitHub Actions builds the Compose stack and runs the browser scenario against the application container and a disposable PostgreSQL instance. The application has a 512 MiB memory limit with swap disabled during the check. The job summary records elapsed time from Compose startup to the first healthy response and peak application memory from the container control group. The database and image build are outside that memory limit. Hosted service cold starts and CPU quotas require a separate measurement.

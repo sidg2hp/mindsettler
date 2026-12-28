@@ -185,3 +185,10 @@ test("calendar retries preserve the event key and send no invitations", async ()
   await adapter(id, start, "cancel");
   assert.deepEqual(calls, ["GET", "PATCH", "DELETE", "DELETE"]);
 });
+
+test("readiness checks exercise vector search without creating a visitor", async () => {
+  const { ready } = await import("./db");
+  assert.equal(await ready(), true);
+  const rows = await run({ ...home, space: "readiness" }, directory);
+  assert.deepEqual(rows, []);
+});

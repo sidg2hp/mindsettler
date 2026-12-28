@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import {
   Controller,
+  Get,
+  ServiceUnavailableException,
   Post,
   Req,
   UnauthorizedException,
@@ -11,7 +13,7 @@ import { NestFactory } from "@nestjs/core";
 import { Module } from "@nestjs/common";
 import express from "express";
 import { randomUUID } from "node:crypto";
-import { init, run, actors, Scope, campuses } from "./db";
+import { init, ready, run, actors, Scope, campuses } from "./db";
 import { scope, create, state, destroy, goals, notes, moods } from "./sessions";
 import { appointment } from "./appointments";
 import { edit } from "./resources";
@@ -28,6 +30,13 @@ setInterval(() => {
 }, 60000).unref();
 @Controller()
 class Portal {
+  @Get("health")
+  async health() {
+    if (!(await ready().catch(() => false)))
+      throw new ServiceUnavailableException();
+    return { ok: true };
+  }
+
   @Post("api")
   async handle(@Req() req: express.Request) {
     const ip = req.ip || "local";
