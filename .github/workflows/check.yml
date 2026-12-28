@@ -25,16 +25,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright numpy==2.5.5
       - run: npm ci && npm run build && npm test
       - run: npx tsx evaluate.ts
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql
       - run: |
           export DATABASE_URL="postgres://demo:$RUNTIME_PASSWORD@localhost/postgres"
           npm test
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install playwright
       - name: Build the Compose stack and verify the browser journey
         run: |
           printf 'services:\n  web:\n    mem_limit: 512m\n    memswap_limit: 512m\n' > "$RUNNER_TEMP/limits.yml"

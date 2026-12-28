@@ -56,10 +56,10 @@ The design builds on the campus booking use case illustrated by [IIT Roorkee's W
 
 See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs six questions per language with each campus. Three per language are answerable, two lack evidence and one triggers the support route. English sources are quoted for every language. Rank metrics score source topics on answerable queries. Latency includes Python startup and all rankers together. Wilson intervals are descriptive only. Examples share vocabulary and repeat across campuses. These are development cases without independent language review or held-out validation.
 
-| Provider | Operation | Local status on 21 December 2026 | Fallback and limits |
+| Provider | Operation | Status on 29 December 2026 | Fallback and limits |
 | --- | --- | --- | --- |
-| PostgreSQL | RLS, constraints, exact vector search | PGlite and native PostgreSQL 16.2 with pgvector passed | Compose verification pending |
-| Browser | Desktop and mobile walkthrough | Passed in Brave | Hosted run and cold start pending |
+| PostgreSQL | RLS, constraints, exact vector search | PGlite and native PostgreSQL 16.2 with pgvector passed | [Compose passed](https://github.com/sidg2hp/mindsettler/actions/runs/52359744422) with 12 s readiness and 85.6 MiB application peak |
+| Browser | Desktop and mobile walkthrough | Passed in Brave and Chrome on CI | Hosted run and cold start pending |
 | Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion, poll, move and repeated cancellation tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
 | Multilingual E5 | Local embeddings | Quantized ONNX evaluation completed | Hand-coded concept vectors remain the default. No generative model is required. |
 
