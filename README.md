@@ -2,7 +2,7 @@
 
 Can a student lose an appointment slot without also losing control of what they share? Explore two fictional universities, their conflicting walk-in rules and one simulated day of appointments. All examples are synthetic. No emergency response, clinical advice, external invitation or human contact is provided.
 
-[Watch the local demo](docs/walkthrough.mp4)
+[Open the live demo](https://mindsettler-b1qb.onrender.com) · [Watch the walkthrough](docs/walkthrough.mp4)
 
 ![Fictional university portal and handbook search](docs/dashboard.png)
 
@@ -58,8 +58,8 @@ See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs 
 
 | Provider | Operation | Status on 29 December 2026 | Fallback and limits |
 | --- | --- | --- | --- |
-| PostgreSQL | RLS, constraints, exact vector search | PGlite and native PostgreSQL 16.2 with pgvector passed | [Compose passed](https://github.com/sidg2hp/mindsettler/actions/runs/52359744422) with 12 s readiness and 85.6 MiB application peak |
-| Browser | Desktop and mobile walkthrough | Passed in Brave and Chrome on CI | Hosted run and cold start pending |
+| PostgreSQL | RLS, constraints, exact vector search | PGlite, local PostgreSQL and hosted Neon PostgreSQL 16 passed. Hosted checks covered the restricted runtime role, campus access, administrator visibility and separate visitors. | [Compose passed](https://github.com/sidg2hp/mindsettler/actions/runs/52359744422) with 12 s readiness and 85.6 MiB application peak |
+| Browser | Desktop and mobile walkthrough | Passed in Brave and Chrome on CI | Hosted walk-in search, policy replacement, simulated calendar outage, booking consent and offline support tested on Render. External invitations remain disabled. |
 | Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion, poll, move and repeated cancellation tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
 | Multilingual E5 | Local embeddings | Quantized ONNX evaluation completed | Hand-coded concept vectors remain the default. No generative model is required. |
 
@@ -79,13 +79,17 @@ Set E5_ONNX_PATH on the server only for a private test. Each eligible query star
 
 ## Deployment and rollback
 
-For native PostgreSQL, supply distinct URL-safe alphanumeric secrets through OWNER_PASSWORD and RUNTIME_PASSWORD. Run `docker compose up --build` with port 8031 available. The database is disposable tmpfs. The owner runs schema.sql and runtime.sql once. The server receives only the restricted login. Stop with `docker compose down`. For another Docker host, deploy the Dockerfile with PORT set by the host. Use DATABASE_URL with the pre-provisioned restricted role when memory is constrained. The embedded benchmark exceeded 512 MiB. No free-tier deployment has been verified.
+For native PostgreSQL, supply distinct URL-safe alphanumeric secrets through OWNER_PASSWORD and RUNTIME_PASSWORD. Run `docker compose up --build` with port 8031 available. The database is disposable tmpfs. The owner runs schema.sql and runtime.sql once. The server receives only the restricted login. Stop with `docker compose down`. For another Docker host, deploy the Dockerfile with PORT set by the host. Use DATABASE_URL with the pre-provisioned restricted role when memory is constrained. The embedded benchmark exceeded 512 MiB. The hosted demo uses a separate Neon Free database in Singapore. Its application role cannot bypass row-level security.
 
 Use one replica with TLS at the edge. The in-memory token table, 150-session cap and per-peer 180 requests/minute limit are process-local. Shared proxies may share this quota. Restart invalidates tokens and can orphan rows on a persistent database. Use only disposable demo databases. For rollback, stop traffic, redeploy a previously tested tag against a fresh database and rerun the browser scenario. Block release on any isolation failure.
 
 This initial portfolio release omits institutional identity, independent editorial approval, qualified review of support contacts, lead-time analytics and automated retention after crashes. It is unsuitable for clinical or real student use.
 
 The [Render blueprint](render.yaml) expects a disposable external PostgreSQL database with pgvector. Initialise the schema and restricted runtime role with the owner using `psql -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql` and RUNTIME_PASSWORD set in that process only. Store the restricted login connection string as DATABASE_URL on the service. After deployment run the two-campus isolation tests against a separate, equivalently configured test database. The /health endpoint tests the restricted database role, vector distance and an empty visitor context. Run `APP_URL=https://your-service.example python browser.py` to check it and the student journey on the deployed demo.
+
+## Hosted demo · 29 December 2026
+
+First deployment took 96 seconds from build request to live status. The application uses a restricted Neon login and only simulated calendar operations. These elapsed times include the image build. [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes and shares 750 running hours per month across the workspace. Allow time for the first request after sleep. If the service is unavailable, use the walkthrough above or run locally. Automatic deployment is off.
 
 ## Container smoke test
 
