@@ -1,7 +1,12 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import {
-  Sprout,
+  CalendarClock,
+  DoorOpen,
+  Wallet,
+  ChevronRight,
+  LibraryBig,
+  MessageCircleQuestion,
   HeartHandshake,
   CalendarDays,
   ArrowRight,
@@ -9,7 +14,7 @@ import {
   LockKeyhole,
   BookOpen,
   RotateCcw,
-  Search,
+  Feather,
   Landmark,
   CheckCircle2,
 } from "lucide-react";
@@ -35,6 +40,13 @@ export default function Page() {
     started = useRef(false),
     previous = useRef(-1),
     request = useRef("");
+  const [directoryQuery, filter] = useState("");
+  function navigate(name: string) {
+    go(name);
+    tell("");
+    filter("");
+    window.scrollTo(0, 0);
+  }
   function clear() {
     pick(-1);
     move("");
@@ -87,7 +99,7 @@ export default function Page() {
       )
         clear();
       if (action === "switch") {
-        go("Guide");
+        navigate("Guide");
         ask(0);
       }
       set(result);
@@ -132,13 +144,16 @@ export default function Page() {
     <button
       aria-current={tab === name ? "page" : undefined}
       onClick={() => {
-        go(name);
-        tell("");
+        navigate(name);
       }}
     >
       {name}
     </button>
   );
+  const matches = (resource: { title: string; body: string }) =>
+    (resource.title + " " + resource.body)
+      .toLowerCase()
+      .includes(directoryQuery.trim().toLowerCase());
   const source = d?.answer?.source;
   const bookingList = d?.appointments.map((a) => (
     <article key={a.student + ":" + a.id}>
@@ -188,50 +203,71 @@ export default function Page() {
   ));
   return (
     <>
+      {d && (
+        <div className="context">
+          <div className="wrap row">
+            <label>
+              <Landmark size={18} />
+              <select
+                disabled={busy}
+                aria-label="Campus"
+                value={d.campus}
+                onChange={(e) =>
+                  call("switch", {
+                    campus: e.target.value,
+                    actor: d.actor === "Kabir" ? "Anaya" : d.actor,
+                  })
+                }
+              >
+                {d.campuses.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <span className="demo">Fictional demo</span>
+            <select
+              aria-label="Demo identity"
+              disabled={busy}
+              value={d.actor}
+              onChange={(e) => call("switch", { actor: e.target.value })}
+            >
+              {d.profiles.map((x) => (
+                <option key={x} value={x}>
+                  {x} ·{" "}
+                  {["Anaya", "Kabir"].includes(x)
+                    ? "Student"
+                    : x === "Noor"
+                      ? "Admin"
+                      : "Counsellor"}
+                </option>
+              ))}
+            </select>
+            <button
+              title="Reset demo"
+              onClick={() =>
+                confirm("Erase this demo across both campuses?") &&
+                call("reset")
+              }
+            >
+              <RotateCcw size={17} />
+            </button>
+          </div>
+        </div>
+      )}
       <header>
         <div className="wrap row">
           <strong>
-            <Sprout />
+            <img alt="" width="44" height="44" src="/icon.svg" />
             MindSettler
           </strong>
           {d && (
-            <>
-              <label>
-                <Landmark size={18} />
-                <select
-                  disabled={busy}
-                  aria-label="Campus"
-                  value={d.campus}
-                  onChange={(e) =>
-                    call("switch", {
-                      campus: e.target.value,
-                      actor: d.actor === "Kabir" ? "Anaya" : d.actor,
-                    })
-                  }
-                >
-                  {d.campuses.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <select
-                aria-label="Demo identity"
-                disabled={busy}
-                value={d.actor}
-                onChange={(e) => call("switch", { actor: e.target.value })}
-              >
-                {d.profiles.map((x) => (
-                  <option key={x} value={x}>
-                    {x} ·{" "}
-                    {["Anaya", "Kabir"].includes(x)
-                      ? "Student"
-                      : x === "Noor"
-                        ? "Admin"
-                        : "Counsellor"}
-                  </option>
-                ))}
-              </select>
-            </>
+            <nav className="row">
+              {link("Guide")}
+              {link("Appointments")}
+              {student && link("Journal")}
+              {admin && link("Services")}
+              {link("Directory")}
+            </nav>
           )}
           <button className="help" onClick={() => modal.current?.showModal()}>
             <HeartHandshake size={19} />
@@ -250,27 +286,10 @@ export default function Page() {
         <p>This demo cannot contact anyone. No request has been sent.</p>
         <button onClick={() => modal.current?.close()}>Close</button>
       </dialog>
-      <main className="wrap">
-        {d && (
-          <nav className="row">
-            {link("Guide")}
-            {link("Appointments")}
-            {student && link("Journal")}
-            {admin && link("Services")}
-            {link("Directory")}
-            <small>Fictional demo</small>
-            <button
-              title="Reset demo"
-              onClick={() =>
-                confirm("Erase this demo across both campuses?") &&
-                call("reset")
-              }
-            >
-              <RotateCcw size={17} />
-            </button>
-          </nav>
-        )}
-        <div role="status">{msg && <p className="notice">{msg}</p>}</div>
+      <main className={tab === "Guide" ? "guide" : "wrap inner"}>
+        <div className="feedback" role="status">
+          {msg && <p className="notice">{msg}</p>}
+        </div>
         {!d ? (
           <button onClick={() => call("start")}>
             {busy ? "Opening campus…" : "Retry"}
@@ -280,31 +299,39 @@ export default function Page() {
             {tab === "Guide" && (
               <>
                 <section className="hero">
-                  <div>
+                  <div className="wrap">
                     <h1>Welcome, {d.actor}.</h1>
                     <p>
-                      Find support at {d.campus}.<br />
-                      Choose what you share, every step of the way.
+                      {student
+                        ? "Make time for a conversation or a quiet moment to yourself."
+                        : "View appointments and campus services at " +
+                          d.campus +
+                          "."}
                     </p>
-                    <button
-                      className="primary"
-                      onClick={() => go("Appointments")}
-                    >
-                      <CalendarDays size={18} />
-                      {student ? "Book a session" : "View availability"}
-                    </button>
+                    <div className="row actions">
+                      <button
+                        className="primary"
+                        onClick={() => navigate("Appointments")}
+                      >
+                        <CalendarDays size={18} />
+                        {student ? "Book a session" : "View availability"}
+                      </button>
+                      {student && (
+                        <button onClick={() => navigate("Journal")}>
+                          <Feather size={18} />
+                          Open journal
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </section>
-                <div className="grid">
+                <div className="wrap grid">
                   <section>
                     <h2>
-                      <Search />
+                      <MessageCircleQuestion />
                       Ask your campus
                     </h2>
-                    <p>
-                      Choose a sample question. Answers quote the current
-                      student guide.
-                    </p>
+                    <p>Choose a question to look up in the {d.campus} guide.</p>
                     <div className="row query">
                       <select
                         aria-label="Sample question"
@@ -341,7 +368,7 @@ export default function Page() {
                             <p>{source.body}</p>
                             <button
                               onClick={() => {
-                                go("Directory");
+                                navigate("Directory");
                                 setTimeout(
                                   () =>
                                     document
@@ -376,10 +403,26 @@ export default function Page() {
                         )}
                       </div>
                     )}
+                    {!d.answer && (
+                      <div className="suggestions">
+                        {[3, 4, 5].map((i) => (
+                          <button
+                            key={i}
+                            disabled={busy}
+                            onClick={() => {
+                              ask(i);
+                              call("ask", { question: d.prompts[i] });
+                            }}
+                          >
+                            {d.prompts[i]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </section>
                   <aside>
                     <h2>
-                      <BookOpen />
+                      <LibraryBig />
                       Campus guide
                     </h2>
                     {d.resources
@@ -389,7 +432,7 @@ export default function Page() {
                         <button
                           key={r.topic + r.version}
                           onClick={() => {
-                            go("Directory");
+                            navigate("Directory");
                             setTimeout(
                               () =>
                                 document
@@ -399,11 +442,22 @@ export default function Page() {
                             );
                           }}
                         >
+                          <span className={"topic " + r.topic}>
+                            {r.topic === "access" ? (
+                              <DoorOpen />
+                            ) : r.topic === "change" ? (
+                              <CalendarClock />
+                            ) : r.topic === "fees" ? (
+                              <Wallet />
+                            ) : (
+                              <BookOpen />
+                            )}
+                          </span>
                           {r.title}
-                          <ArrowRight size={16} />
+                          <ChevronRight size={17} />
                         </button>
                       ))}
-                    <button onClick={() => go("Directory")}>
+                    <button onClick={() => navigate("Directory")}>
                       All resources <ArrowRight size={16} />
                     </button>
                   </aside>
@@ -413,7 +467,21 @@ export default function Page() {
             {tab === "Directory" && (
               <>
                 <h1>Campus directory</h1>
-                {d.resources.map((r) => (
+                <label className="lookup">
+                  Filter resources
+                  <input
+                    type="search"
+                    value={directoryQuery}
+                    placeholder="Search titles and text"
+                    onChange={(e) => filter(e.target.value)}
+                  />
+                </label>
+                {!d.resources.some(matches) && (
+                  <p role="status">
+                    No resources match. Try “desk” or “journal”.
+                  </p>
+                )}
+                {d.resources.filter(matches).map((r) => (
                   <article
                     tabIndex={-1}
                     key={r.topic + r.version}
@@ -504,8 +572,8 @@ export default function Page() {
               <>
                 <h1>{moving ? "Reschedule" : "Appointments"}</h1>
                 <p>
-                  Demo day · 30 minutes per session · IST · Mira before noon,
-                  Ravi after
+                  Choose a 30-minute session on the demo day. All times are in
+                  IST.
                 </p>
                 {staff && (
                   <p>
@@ -513,38 +581,49 @@ export default function Page() {
                   </p>
                 )}
                 <div className="slots">
-                  {d.times.map((time, i) => {
-                    const blocked = d.blocked.includes(i);
-                    return (
-                      <button
-                        key={i}
-                        disabled={
-                          busy ||
-                          admin ||
-                          (!blocked && d.busy.includes(i)) ||
-                          (staff && d.actor !== (i < 4 ? "Mira" : "Ravi"))
-                        }
-                        aria-pressed={slot === i}
-                        onClick={() => {
-                          if (staff)
-                            return call(blocked ? "open" : "block", {
-                              slot: i,
-                            });
-                          if (previous.current < 4 !== i < 4) choose(false);
-                          previous.current = i;
-                          pick(i);
-                          request.current = crypto.randomUUID();
-                        }}
-                      >
-                        {time}
-                        {blocked
-                          ? " • blocked"
-                          : d.busy.includes(i)
-                            ? " • taken"
-                            : ""}
-                      </button>
-                    );
-                  })}
+                  {["Mira", "Ravi"].map((name, k) => (
+                    <section key={name}>
+                      <h2>{name}</h2>
+                      <p>{k === 0 ? "Morning" : "Afternoon"} sessions</p>
+                      <div>
+                        {d.times.slice(k * 4, k * 4 + 4).map((time, offset) => {
+                          const i = k * 4 + offset;
+                          const blocked = d.blocked.includes(i);
+                          return (
+                            <button
+                              key={i}
+                              disabled={
+                                busy ||
+                                admin ||
+                                (blocked && student) ||
+                                (!blocked && d.busy.includes(i)) ||
+                                (staff && d.actor !== (i < 4 ? "Mira" : "Ravi"))
+                              }
+                              aria-pressed={slot === i}
+                              onClick={() => {
+                                if (staff)
+                                  return call(blocked ? "open" : "block", {
+                                    slot: i,
+                                  });
+                                if (previous.current < 4 !== i < 4)
+                                  choose(false);
+                                previous.current = i;
+                                pick(i);
+                                request.current = crypto.randomUUID();
+                              }}
+                            >
+                              {time}
+                              {blocked
+                                ? " • blocked"
+                                : d.busy.includes(i)
+                                  ? " • taken"
+                                  : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
                 </div>
                 {slot >= 0 && student && (
                   <article>
@@ -625,9 +704,9 @@ export default function Page() {
                 </article>
               </>
             )}
-            <footer>
-              Synthetic profiles and resources. Sessions expire after 30
-              minutes. Calendar simulated. Live verification pending.
+            <footer className="wrap">
+              Fictional campuses and appointments. Sessions end after 30
+              minutes. No invitations are sent.
             </footer>
           </>
         )}
