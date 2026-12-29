@@ -1,14 +1,46 @@
 # MindSettler
 
-Can a student lose an appointment slot without also losing control of what they share? Explore two fictional universities, their conflicting walk-in rules and one simulated day of appointments. All examples are synthetic. No emergency response, clinical advice, external invitation or human contact is provided.
+[Visit the campus](https://mindsettler-b1qb.onrender.com) · [Watch the 19-second tour](docs/walkthrough.mp4) · [Phone view](docs/mobile.png) · [Retrieval results](RESULTS.md) · [CI](https://github.com/sidg2hp/mindsettler/actions/workflows/check.yml)
 
-[Open the live demo](https://mindsettler-b1qb.onrender.com) · [Watch the walkthrough](docs/walkthrough.mp4)
+**Can I walk in?** Tamarind University accepts walk-ins at the student desk. Juniper requires a booking. MindSettler lets a student check which rule applies, open the handbook revision behind it and book a conversation without sharing a journal entry.
 
-![Fictional university portal and handbook search](docs/dashboard.png)
+![Anaya’s campus guide with question shortcuts, handbook links and journal access](docs/dashboard.png)
+
+This is a university wellness **demonstration**. Both campuses, all identities and all support contacts are fictional. Use the supplied examples only. The portal provides no clinical advice or emergency response. The help panel cannot contact a person and bookings send no invitations. The free host can take about a minute to wake.
+
+## Explore both campuses
+
+The top bar switches campus and demo identity. Every visitor can switch roles inside their own sandbox. A session lasts 30 minutes. Reloading creates a fresh session. The reset icon clears the active sandbox across both campuses.
+
+| Identity | Start here | Boundary to check |
+| --- | --- | --- |
+| Anaya, student | Ask **Can I walk in?** and open the source. Switch campuses and ask again. | Each answer should quote that campus’s current guide. |
+| Kabir, student | Switch to Kabir at Tamarind. Open **Journal**. | Kabir is only available at Tamarind. Anaya’s entries stay outside this view. |
+| Mira or Ravi, counsellor | Open **Appointments**, block a free time or mark a follow-up. | Mira manages the morning slots. Ravi manages the afternoon. Only the assigned counsellor sees an explicitly shared goal. |
+| Noor, administrator | Open **Services**, draft the opposite walk-in rule, send it for review and approve it. | Capacity is visible. Journal entries are hidden. Booking counts stay suppressed below five students. |
+
+In **Directory**, filter titles and text to find a rule. The directory lists the revisions the current role can access. **Ask** uses preset questions and retrieves only effective, published sources. Try a question about the library closing time to see what happens when the handbook has no answer.
+
+## Test a booking race
+
+1. Start a fresh session as Anaya at Tamarind. Open **Journal** and save one of the preset entries.
+2. Open **Appointments**, pick 10:00 IST and include the goal. The preview names Mira and lists the fields she will see.
+3. Choose **Simulate losing slot**. Kabir takes 10:00. Select 10:30 and check that the sharing choice remains selected for the same counsellor.
+4. Confirm with Mira. Simulate an outage, then retry the calendar. Check the pending state and retry count.
+5. Switch to Mira and inspect the shared goal. Switch to Ravi and compare. Return to Anaya to withdraw the goal or reschedule. Changing the recipient clears the sharing checkbox.
+
+<details>
+<summary>See the consent preview before confirmation</summary>
+
+![Morning and afternoon availability with an explicit sharing choice for Mira](docs/consent.png)
+
+</details>
+
+A withdrawal hides the goal on future reads. It cannot undo a prior view. **Export my data** downloads the current student’s entries and appointments. **Delete my data** removes those records in the selected campus.
 
 ## Run locally
 
-Use Node 22, npm and Python 3.11+ on PATH. The embedded PostgreSQL build uses WebAssembly. Allow at least 1 GiB of available memory. No service account, model weights or API keys required.
+Use Node 22, npm, Python 3.11+ on PATH and at least 1 GiB of available memory. With no database URL the server starts embedded PostgreSQL through PGlite. The default path needs no credentials, model downloads or external services.
 
 ```sh
 npm ci
@@ -18,7 +50,7 @@ npx tsx evaluate.ts
 npm start
 ```
 
-Open [localhost:8031](http://localhost:8031). To exercise mobile layout, keyboard use and the release scenario in a second terminal, run the following.
+Open [localhost:8031](http://localhost:8031). The server serves a static Next.js export. Rebuild after editing the portal. For the [browser regression](browser.py), use a second terminal.
 
 ```sh
 python3 -m venv .venv
@@ -28,44 +60,35 @@ playwright install chromium
 python browser.py
 ```
 
-Set BROWSER to an installed Chromium executable to skip the browser download.
+If Chromium is already installed, skip the download and set `BROWSER` to the executable. For the optional encoder test, use the Python dependencies below. CI also installs NumPy.
 
-## Try the release scenario
+### PostgreSQL 16 with pgvector
 
-1. Ask “Can I walk in?” at Tamarind and open the citation. Switch to Juniper and repeat. Anaya belongs to both. Kabir belongs only to Tamarind.
-2. Return to Tamarind. Switch to Noor, open Services and draft the opposite rule. Review and replace it. Inspect the old revision in Directory. Simulate conflicting rules on another revision to see the search service decline to choose.
-3. Switch to Anaya. Save a preset journal entry. Open Appointments, choose 10:00, include the goal and simulate losing the slot. Choose 10:30. Check the preview, confirm, simulate an outage and retry the calendar.
-4. Switch to Mira. Inspect both appointments and add a follow-up. Ravi should see neither appointment. Back as Anaya, withdraw sharing or reschedule to a new counsellor. A recipient change clears the sharing checkbox.
-5. Export or delete the student's records in Journal. The reset icon erases the sandbox across both campuses. Refresh starts a fresh sandbox. Unused sessions expire after 30 minutes.
+Export distinct URL-safe alphanumeric values for `OWNER_PASSWORD` and `RUNTIME_PASSWORD`, then run `docker compose up --build` with port 8031 available. [Compose](compose.yaml) initialises a disposable database in memory. The app gets only the restricted login. Stop with `docker compose down`. Local data in this configuration does not persist across database restarts.
 
-## Architecture and implementation milestones
+## Architecture and data boundaries
 
-| Phase | Boundary and checks |
+| Layer | How it works |
 | --- | --- |
-| 1 | NestJS resolves a random bearer session to a sandbox and an allowed campus/profile pair. A transaction sets local role and context. PostgreSQL row policies isolate campuses, students and assigned counsellors. Tests reuse connections across identities. |
-| 2 | Versioned resources keep a review history. Only the walk-in policy is editable in this demo. Publication retires the prior version in the same transaction. Search reads current rows every time. |
-| 3 | A Python process receives only the permitted handbook and a preset query. It returns token overlap counts and vectors. PostgreSQL runs an exact pgvector scan. Reciprocal rank fusion and cosine reranking select a verbatim extract. Unknown prompts abstain. |
-| 4 | The Next.js static portal separates journal, goal preview, booking and staff projections. The role switcher is a simulation available to every visitor within their own sandbox. Never enter real data. |
-| 5 | Eight fixed half-hour intervals use an active-slot unique index and transaction locks. A UUID makes reservation retries idempotent. The appointment row carries pending calendar work. Retry and outage transitions are manual simulations. |
-| 6 | Human help stays available after API failure on an already loaded page. Contact details are fictional. Only capacity is displayed. Counts are suppressed below five distinct students, which the fixture cannot reach. No free-text analytics or drill-down. |
-| 7 | CI builds the portal and checks embedded and standalone databases. Version tags package a Docker image artifact for manual promotion. |
+| [Next.js portal](app/page.tsx) | DM Sans and Fraunces load locally. The portal presents preset questions, a handbook filter, a journal and a consent preview. Human help remains available if the API fails after the page has loaded. |
+| [NestJS server](server.ts) and [sessions](sessions.ts) | A random token identifies the sandbox. The server resolves the campus, actor and role before each operation. The role selector is a teaching tool, and real use would need institutional authentication. |
+| [PostgreSQL policies](schema.sql) and [database access](db.ts) | Each transaction sets the restricted role and local context. Row policies separate campuses, students and assigned counsellors even on reused connections. |
+| [Publishing](resources.ts) | The editable walk-in policy moves from draft through review to publication. Replacement retires the previous revision in the same transaction. Conflicting published rules cause the answer service to decline to choose. |
+| [Retrieval](search.ts) and [Python scorer](retrieval.py) | Only permitted handbook rows and a preset question enter the scorer. Keyword overlap, an exact pgvector scan, reciprocal rank fusion and reranking select a passage. The portal quotes it with its source revision. |
+| [Booking](appointments.ts) | An active-slot unique index, transaction locks and request IDs handle races and retries. Eight half-hour slots share one simulated day. Calendar retry transitions are manual. |
 
-The design builds on the campus booking use case illustrated by [IIT Roorkee's Wellness Centre](https://wellness.iitr.ac.in/) and the sharing questions raised by [Wysa](https://www.wysa.com/faq). This demo concentrates on replaying access, evidence and consent transitions under contention. It makes no comparative efficacy claim.
+## What was measured
 
-## Evidence and limits
+The [evaluation](evaluate.ts) uses six questions per language on each campus. English, Hindi and Hinglish each include three answerable questions, two with insufficient evidence and one support route per campus. All sources are in English. Rank metrics score the topic on answerable cases. Timing includes process startup and all rankers. The same vocabulary recurs across campuses, so the intervals in the reports are descriptive.
 
-See [regression results](RESULTS.md). The fixed v1 fixture in evaluate.ts pairs six questions per language with each campus. Three per language are answerable, two lack evidence and one triggers the support route. English sources are quoted for every language. Rank metrics score source topics on answerable queries. Latency includes Python startup and all rankers together. Wilson intervals are descriptive only. Examples share vocabulary and repeat across campuses. These are development cases without independent language review or held-out validation.
+| Encoder | Correct extracts on 18 answerable cases | Use |
+| --- | ---: | --- |
+| [Hand-coded concept vectors](RESULTS.md) | 18 | Default for the public demo |
+| [Quantized multilingual E5](RESULTS-E5.md) | 12 | Optional local experiment |
 
-| Provider | Operation | Status on 29 December 2026 | Fallback and limits |
-| --- | --- | --- | --- |
-| PostgreSQL | RLS, constraints, exact vector search | PGlite, local PostgreSQL and hosted Neon PostgreSQL 16 passed. Hosted checks covered the restricted runtime role, campus access, administrator visibility and separate visitors. | [Compose passed](https://github.com/sidg2hp/mindsettler/actions/runs/52359744422) with 12 s readiness and 85.6 MiB application peak |
-| Browser | Desktop and mobile walkthrough | Passed in Brave and Chrome on CI | Hosted walk-in search, policy replacement, simulated calendar outage, booking consent and offline support tested on Render. External invitations remain disabled. |
-| Google Calendar / Meet | Insert, poll, move, cancel | Live verification pending. Duplicate insertion, poll, move and repeated cancellation tested with mock HTTP | Simulator only in the server. calendar.ts is a separate adapter for an authorised disposable calendar. No callbacks or background synchronisation. |
-| Multilingual E5 | Local embeddings | Quantized ONNX evaluation completed | Hand-coded concept vectors remain the default. No generative model is required. |
+These are development fixtures that favour the rules written for them. They cannot establish clinical suitability or general multilingual accuracy. The [test suite](tests.ts) separately covers access boundaries and appointment behaviour. The [calendar adapter](calendar.ts) has mocked HTTP coverage for insert, poll, move and cancellation. Live Google Calendar and Meet verification remains pending.
 
-## Compare the local encoder
-
-The [E5 evaluation](RESULTS-E5.md) matched 12 of 18 expected extracts versus 18 of 18 for the default concept rules on the synthetic v1 cases. Both approaches used the same initial topic gate and human-support routing. A retrieved passage can be cited accurately yet answer the wrong question. These fixtures favour the rules that were written for this vocabulary. Keep the encoder opt-in until an independent evaluation supports changing the default.
+### Reproduce the optional E5 run
 
 To reproduce, activate a Python 3.12 virtual environment and run the following. The helper verifies the [multilingual E5 weights and vocabulary](https://huggingface.co/Xenova/multilingual-e5-small) before use. Keep the cache outside the checkout.
 
@@ -77,20 +100,13 @@ E5_ONNX_PATH="$PWD/../e5-cache" npx tsx evaluate.ts
 
 Set E5_ONNX_PATH on the server only for a private test. Each eligible query starts a local inference process. Timeouts and model load failures show an unavailable state. The public demo has no model dependency.
 
-## Deployment and rollback
+## Deploy and verify
 
-For native PostgreSQL, supply distinct URL-safe alphanumeric secrets through OWNER_PASSWORD and RUNTIME_PASSWORD. Run `docker compose up --build` with port 8031 available. The database is disposable tmpfs. The owner runs schema.sql and runtime.sql once. The server receives only the restricted login. Stop with `docker compose down`. For another Docker host, deploy the Dockerfile with PORT set by the host. Use DATABASE_URL with the pre-provisioned restricted role when memory is constrained. The embedded benchmark exceeded 512 MiB. The hosted demo uses a separate Neon Free database in Singapore. Its application role cannot bypass row-level security.
+The [Render blueprint](render.yaml) uses one Singapore web service and a separate Neon Free database with pgvector. The embedded database exceeded the 512 MiB application budget. Automatic deployments are off.
 
-Use one replica with TLS at the edge. The in-memory token table, 150-session cap and per-peer 180 requests/minute limit are process-local. Shared proxies may share this quota. Restart invalidates tokens and can orphan rows on a persistent database. Use only disposable demo databases. For rollback, stop traffic, redeploy a previously tested tag against a fresh database and rerun the browser scenario. Block release on any isolation failure.
+1. Use a fresh disposable PostgreSQL database. As the owner, set `RUNTIME_PASSWORD` for the provisioning process and run `psql -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql` against that database. [Runtime setup](runtime.sql) creates a login named `demo` with membership in `portal`.
+2. Store the restricted TLS connection string as `DATABASE_URL` on the server. Startup rejects a superuser or a runtime role that can bypass row policies. Keep the owner login out of the web service.
+3. Check `/health` for database readiness. Repeat the isolation tests on a separate test database. Run `APP_URL=https://mindsettler-b1qb.onrender.com python browser.py` to check the public demo with disposable identities.
+4. If an isolation check fails, stop traffic and restore a tested image against a clean demo database. [CI](.github/workflows/check.yml) exercises embedded and standalone PostgreSQL, a 512 MiB container and the browser journey.
 
-This initial portfolio release omits institutional identity, independent editorial approval, qualified review of support contacts, lead-time analytics and automated retention after crashes. It is unsuitable for clinical or real student use.
-
-The [Render blueprint](render.yaml) expects a disposable external PostgreSQL database with pgvector. Initialise the schema and restricted runtime role with the owner using `psql -v ON_ERROR_STOP=1 -f schema.sql -f runtime.sql` and RUNTIME_PASSWORD set in that process only. Store the restricted login connection string as DATABASE_URL on the service. After deployment run the two-campus isolation tests against a separate, equivalently configured test database. The /health endpoint tests the restricted database role, vector distance and an empty visitor context. Run `APP_URL=https://your-service.example python browser.py` to check it and the student journey on the deployed demo.
-
-## Hosted demo · 29 December 2026
-
-First deployment took 96 seconds from build request to live status. The application uses a restricted Neon login and only simulated calendar operations. These elapsed times include the image build. [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes and shares 750 running hours per month across the workspace. Allow time for the first request after sleep. If the service is unavailable, use the walkthrough above or run locally. Automatic deployment is off.
-
-## Container smoke test
-
-On pushes and pull requests, GitHub Actions builds the Compose stack and runs the browser scenario against the application container and a disposable PostgreSQL instance. The application has a 512 MiB memory limit with swap disabled during the check. The job summary records elapsed time from Compose startup to the first healthy response and peak application memory from the container control group. The database and image build are outside that memory limit. Hosted service cold starts and CPU quotas require a separate measurement.
+The server keeps sessions in one process with a 150-session cap and a per-peer limit of 180 requests per minute. A shared proxy can group users. [Free hosting](https://render.com/docs/free) can sleep after idle periods. Restarts invalidate tokens and can leave orphaned rows. Reliable retention, independent editorial approval and verified support contacts would be required before real student use.
